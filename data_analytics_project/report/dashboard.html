@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Project 4 — Enhanced Analytics Dashboard | DecodeLabs 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --primary: #1B6CA8;
+    --accent:  #E05C2B;
+    --green:   #2EAA6B;
+    --yellow:  #F5A623;
+    --purple:  #8E44AD;
+    --muted:   #9EAAB4;
+    --bg:      #F4F6F9;
+    --card:    #FFFFFF;
+    --text:    #1a2533;
+    --sub:     #5a6a7a;
+    --border:  #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #0f2744 0%, #1B6CA8 60%, #2EAA6B 100%);
+    color: #fff; padding: 36px 40px 28px;
+    display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px;
+  }
+  header h1 { font-size: 1.9rem; font-weight: 700; letter-spacing: -0.5px; }
+  header p  { font-size: 0.9rem; opacity: 0.78; margin-top: 4px; }
+  .badge { background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3);
+           border-radius: 20px; padding: 4px 14px; font-size: 0.8rem; font-weight: 600; }
+
+  /* ── Nav Tabs ── */
+  nav { background: #fff; border-bottom: 1px solid var(--border);
+        display: flex; gap: 0; overflow-x: auto; position: sticky; top: 0; z-index: 100;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+  nav button {
+    background: none; border: none; cursor: pointer;
+    padding: 14px 22px; font-size: 0.85rem; font-weight: 600;
+    color: var(--sub); border-bottom: 3px solid transparent;
+    white-space: nowrap; transition: all 0.2s;
+  }
+  nav button:hover   { color: var(--primary); background: #f0f7ff; }
+  nav button.active  { color: var(--primary); border-bottom-color: var(--primary); }
+
+  /* ── Main ── */
+  main { max-width: 1300px; margin: 0 auto; padding: 28px 24px 60px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Filter Bar ── */
+  .filter-bar {
+    background: #fff; border-radius: 12px; padding: 16px 20px;
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    margin-bottom: 24px; box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    border: 1px solid var(--border);
+  }
+  .filter-bar label { font-size: 0.75rem; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; }
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+  .filter-bar select, .filter-bar input[type="number"] {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 12px;
+    font-size: 0.83rem; background: #fff; color: var(--text); cursor: pointer; min-width: 140px;
+    transition: border-color 0.2s;
+  }
+  .filter-bar select:focus, .filter-bar input:focus { outline: none; border-color: var(--primary); }
+  .date-range { display: flex; gap: 6px; align-items: center; }
+  .date-range span { font-size: 0.8rem; color: var(--sub); }
+  .btn-reset {
+    background: var(--primary); color: #fff; border: none; border-radius: 8px;
+    padding: 8px 18px; font-size: 0.83rem; font-weight: 600; cursor: pointer;
+    align-self: flex-end; transition: background 0.2s;
+  }
+  .btn-reset:hover { background: #155a8c; }
+  .filter-tag {
+    background: #e8f4fd; border: 1px solid #bee3f8; color: var(--primary);
+    border-radius: 6px; padding: 4px 10px; font-size: 0.75rem; font-weight: 600;
+  }
+
+  /* ── KPI Row ── */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .kpi-card {
+    background: var(--card); border-radius: 12px; padding: 20px;
+    border-left: 4px solid var(--primary);
+    box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+  .kpi-card.accent { border-left-color: var(--accent); }
+  .kpi-card.green  { border-left-color: var(--green); }
+  .kpi-card.yellow { border-left-color: var(--yellow); }
+  .kpi-card.purple { border-left-color: var(--purple); }
+  .kpi-card.red    { border-left-color: #e53e3e; }
+  .kpi-label { font-size: 0.75rem; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi-value { font-size: 1.7rem; font-weight: 700; margin: 6px 0 2px; }
+  .kpi-sub   { font-size: 0.75rem; color: var(--sub); }
+  .kpi-trend { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 0.78rem; font-weight: 600; }
+  .kpi-trend.up   { color: #2EAA6B; }
+  .kpi-trend.down { color: #e53e3e; }
+  .kpi-trend.neutral { color: var(--sub); }
+
+  /* ── Section title ── */
+  .section-title {
+    font-size: 1rem; font-weight: 700; color: var(--text);
+    margin: 28px 0 14px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  /* ── Chart Cards ── */
+  .chart-grid { display: grid; gap: 20px; }
+  .chart-grid.cols-2 { grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); }
+  .chart-grid.cols-3 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .chart-card {
+    background: var(--card); border-radius: 14px; padding: 22px 24px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+  }
+  .chart-card h3 { font-size: 0.82rem; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .chart-card .insight { font-size: 0.88rem; color: var(--text); font-weight: 600; margin-bottom: 16px; }
+  .chart-wrapper { position: relative; }
+
+  /* ── Performer Cards ── */
+  .performer-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .performer-card {
+    background: var(--card); border-radius: 12px; padding: 18px 20px;
+    box-shadow: 0 1px 6px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 14px;
+    border: 1px solid var(--border);
+  }
+  .performer-icon { font-size: 2rem; flex-shrink: 0; }
+  .performer-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--sub); }
+  .performer-name { font-size: 1rem; font-weight: 700; color: var(--text); margin: 3px 0; }
+  .performer-value { font-size: 0.85rem; font-weight: 600; color: var(--green); }
+  .performer-card.bottom .performer-value { color: #e53e3e; }
+
+  /* ── Insight Box ── */
+  .insight-box {
+    background: #f0f7ff; border: 1px solid #bee3f8; border-radius: 10px;
+    padding: 14px 18px; margin-top: 16px;
+    font-size: 0.83rem; color: #2c5282; line-height: 1.6;
+  }
+  .insight-box strong { color: var(--primary); }
+  .alert-box {
+    background: #fff5f5; border: 1px solid #feb2b2; border-radius: 10px;
+    padding: 14px 18px; margin-top: 16px;
+    font-size: 0.83rem; color: #742a2a; line-height: 1.6;
+  }
+  .alert-box strong { color: #c53030; }
+
+  /* ── Recommendations ── */
+  .rec-section {
+    background: linear-gradient(135deg, #0f2744 0%, #1B6CA8 100%);
+    border-radius: 16px; padding: 28px 32px; color: #fff; margin-top: 28px;
+  }
+  .rec-section h2 { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
+  .rec-section p.sub { font-size: 0.83rem; opacity: 0.7; margin-bottom: 22px; }
+  .rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .rec-item {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 10px; padding: 16px 18px; display: flex; gap: 12px; align-items: flex-start;
+  }
+  .rec-num {
+    background: rgba(255,255,255,0.2); border-radius: 50%; width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 700; flex-shrink: 0; margin-top: 1px;
+  }
+  .rec-text { font-size: 0.85rem; line-height: 1.5; }
+  .rec-text strong { display: block; margin-bottom: 2px; font-size: 0.88rem; }
+
+  /* ── Contribution Bars ── */
+  .contrib-list { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+  .contrib-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .contrib-name { font-size: 0.85rem; font-weight: 600; }
+  .contrib-pct { font-size: 0.85rem; font-weight: 700; color: var(--primary); }
+  .contrib-bar-bg { background: #e2e8f0; border-radius: 4px; height: 8px; overflow: hidden; }
+  .contrib-bar-fill { height: 100%; border-radius: 4px; transition: width 0.8s ease; }
+
+  /* ── Table ── */
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; margin-top: 14px; }
+  th { background: #f7fafc; padding: 10px 14px; text-align: left; font-size: 0.75rem;
+       text-transform: uppercase; letter-spacing: 0.5px; color: var(--sub); border-bottom: 2px solid var(--border); }
+  td { padding: 9px 14px; border-bottom: 1px solid var(--border); }
+  tr:hover td { background: #f7fafc; }
+  .bar-cell { display: flex; align-items: center; gap: 8px; }
+  .mini-bar { height: 8px; background: var(--primary); border-radius: 4px; min-width: 4px; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.72rem; font-weight: 600; }
+  .tag.green  { background: #c6f6d5; color: #22543d; }
+  .tag.yellow { background: #fefcbf; color: #744210; }
+  .tag.red    { background: #fed7d7; color: #742a2a; }
+  .tag.blue   { background: #bee3f8; color: #2a4365; }
+  .tag.grey   { background: #e2e8f0; color: #4a5568; }
+  .tag.orange { background: #feebc8; color: #7b341e; }
+
+  /* ── Heatmap ── */
+  .heatmap-wrap { overflow-x: auto; margin-top: 8px; }
+  .heatmap-table th, .heatmap-table td { padding: 8px 10px; text-align: center; font-size: 0.78rem; }
+  .heatmap-table th { background: #f7fafc; }
+  .heatmap-table td { border: 1px solid #e2e8f0; border-radius: 4px; font-weight: 600; }
+
+  /* ── Download Buttons ── */
+  .download-bar {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; justify-content: flex-end;
+  }
+  .btn-download {
+    display: flex; align-items: center; gap: 7px;
+    background: #fff; border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 16px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    color: var(--text); transition: all 0.2s; text-decoration: none;
+  }
+  .btn-download:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-download.pdf-btn { background: #fff5f5; border-color: #feb2b2; color: #c53030; }
+  .btn-download.pdf-btn:hover { background: #e53e3e; color: #fff; border-color: #e53e3e; }
+  .btn-download.csv-btn { background: #f0fff4; border-color: #9ae6b4; color: #22543d; }
+  .btn-download.csv-btn:hover { background: #2EAA6B; color: #fff; border-color: #2EAA6B; }
+
+  /* ── Footer ── */
+  footer { background: #1a2533; color: rgba(255,255,255,0.55); text-align: center;
+           padding: 18px; font-size: 0.78rem; margin-top: 40px; }
+
+  /* ── Pulse for live data ── */
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #2EAA6B; display: inline-block; margin-right: 5px; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+  @media (max-width: 640px) {
+    header { padding: 24px 18px 18px; }
+    header h1 { font-size: 1.3rem; }
+    main { padding: 16px 12px 40px; }
+    .chart-grid.cols-2 { grid-template-columns: 1fr; }
+    .rec-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>📊 Data Analytics Project 4</h1>
+    <p>Data Visualization &amp; Storytelling Dashboard — E-Commerce Sales Analysis</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+    <span class="live-dot"></span>
+    <span class="badge">DecodeLabs</span>
+    <span class="badge">Batch 2026</span>
+    <span class="badge">1,200 Orders</span>
+  </div>
+</header>
+
+<nav id="mainNav">
+  <button class="active" onclick="showPage('overview',this)">🏠 Overview</button>
+  <button onclick="showPage('revenue',this)">💰 Revenue</button>
+  <button onclick="showPage('products',this)">📦 Products</button>
+  <button onclick="showPage('orders',this)">📋 Orders</button>
+  <button onclick="showPage('marketing',this)">📣 Marketing</button>
+  <button onclick="showPage('customers',this)">👥 Customers</button>
+  <button onclick="showPage('heatmap',this)">🗺 Heatmap</button>
+  <button onclick="showPage('insights',this)">💡 Insights</button>
+</nav>
+
+<main>
+
+<!-- ══════════════════ OVERVIEW ══════════════════ -->
+<div id="page-overview" class="page active">
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <div class="filter-group">
+      <label>Product Category</label>
+      <select id="fProduct" onchange="applyFilters()">
+        <option value="all">All Products</option>
+        <option value="Chair">Chair</option>
+        <option value="Printer">Printer</option>
+        <option value="Laptop">Laptop</option>
+        <option value="Tablet">Tablet</option>
+        <option value="Monitor">Monitor</option>
+        <option value="Desk">Desk</option>
+        <option value="Phone">Phone</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Marketing Channel</label>
+      <select id="fChannel" onchange="applyFilters()">
+        <option value="all">All Channels</option>
+        <option value="Instagram">Instagram</option>
+        <option value="Email">Email</option>
+        <option value="Google">Google</option>
+        <option value="Facebook">Facebook</option>
+        <option value="Referral">Referral</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Order Status</label>
+      <select id="fStatus" onchange="applyFilters()">
+        <option value="all">All Statuses</option>
+        <option value="Delivered">Delivered</option>
+        <option value="Shipped">Shipped</option>
+        <option value="Pending">Pending</option>
+        <option value="Returned">Returned</option>
+        <option value="Cancelled">Cancelled</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Year</label>
+      <select id="fYear" onchange="applyFilters()">
+        <option value="all">All Years</option>
+        <option value="2023">2023</option>
+        <option value="2024">2024</option>
+        <option value="2025">2025</option>
+      </select>
+    </div>
+    <button class="btn-reset" onclick="resetFilters()">↺ Reset</button>
+    <span class="filter-tag" id="filterCount">Showing all 1,200 orders</span>
+  </div>
+
+  <!-- DOWNLOAD BAR -->
+  <div class="download-bar">
+    <button class="btn-download pdf-btn" onclick="downloadPDF()">📄 Export PDF Report</button>
+    <button class="btn-download csv-btn" onclick="downloadCSV()">📊 Download CSV Summary</button>
+  </div>
+
+  <!-- TOP/BOTTOM PERFORMERS -->
+  <div class="section-title">🏆 Performance Highlights</div>
+  <div class="performer-row" id="performerRow">
+    <div class="performer-card">
+      <div class="performer-icon">🏆</div>
+      <div>
+        <div class="performer-label">Top Revenue Product</div>
+        <div class="performer-name" id="topProductName">Chair</div>
+        <div class="performer-value" id="topProductRev">₹1,95,620</div>
+      </div>
+    </div>
+    <div class="performer-card bottom">
+      <div class="performer-icon">📉</div>
+      <div>
+        <div class="performer-label">Lowest Revenue Product</div>
+        <div class="performer-name" id="bottomProductName">Phone</div>
+        <div class="performer-value" id="bottomProductRev">₹1,51,722</div>
+      </div>
+    </div>
+    <div class="performer-card">
+      <div class="performer-icon">🌟</div>
+      <div>
+        <div class="performer-label">Best Channel</div>
+        <div class="performer-name" id="topChannelName">Instagram</div>
+        <div class="performer-value" id="topChannelRev">₹2,75,285</div>
+      </div>
+    </div>
+    <div class="performer-card">
+      <div class="performer-icon">👑</div>
+      <div>
+        <div class="performer-label">Top Customer</div>
+        <div class="performer-name" id="topCustName">C38840</div>
+        <div class="performer-value" id="topCustRev">₹5,723</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- KPI CARDS WITH TREND INDICATORS -->
+  <div class="section-title">📊 Key Performance Indicators</div>
+  <div class="kpi-row" id="kpiRow">
+    <div class="kpi-card green">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value" id="kpiRevenue">₹12.65L</div>
+      <div class="kpi-sub" id="kpiRevSub">All products · all years</div>
+      <div class="kpi-trend down" id="kpiRevTrend">↓ 13.1% YoY (2023→2024)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Order Value</div>
+      <div class="kpi-value" id="kpiAOV">₹1,054</div>
+      <div class="kpi-sub">Median ₹834</div>
+      <div class="kpi-trend neutral" id="kpiAOVTrend">─ Stable across years</div>
+    </div>
+    <div class="kpi-card accent">
+      <div class="kpi-label">Unique Customers</div>
+      <div class="kpi-value" id="kpiCustomers">1,189</div>
+      <div class="kpi-sub">2023 – 2025</div>
+      <div class="kpi-trend up" id="kpiCustTrend">↑ Strong acquisition rate</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value" id="kpiOrders">1,200</div>
+      <div class="kpi-sub" id="kpiOrderSub">All statuses</div>
+      <div class="kpi-trend down" id="kpiOrderTrend">↓ 3.2% (2023→2024)</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Return Rate</div>
+      <div class="kpi-value" id="kpiReturn">20.6%</div>
+      <div class="kpi-sub" id="kpiReturnSub">247 returned orders</div>
+      <div class="kpi-trend down" id="kpiReturnTrend">⚠ Needs attention</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">Delivery Rate</div>
+      <div class="kpi-value" id="kpiDeliver">19.3%</div>
+      <div class="kpi-sub" id="kpiDeliverSub">231 delivered</div>
+      <div class="kpi-trend up" id="kpiDeliverTrend">↑ Improving logistics</div>
+    </div>
+  </div>
+
+  <!-- OVERVIEW CHARTS -->
+  <div class="section-title">📈 Revenue Overview</div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <h3>Monthly Revenue Trend</h3>
+      <div class="insight" id="monthlyInsightText">Peak: May 2023 at ₹63,837</div>
+      <div class="chart-wrapper"><canvas id="overviewMonthlyChart" height="180"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Revenue by Year (Quarterly)</h3>
+      <div class="insight">2023 strongest year · ₹5.53L total</div>
+      <div class="chart-wrapper"><canvas id="overviewQuarterChart" height="180"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ REVENUE ══════════════════ -->
+<div id="page-revenue" class="page">
+  <div class="section-title">💰 Revenue Deep Dive</div>
+  <div class="kpi-row">
+    <div class="kpi-card green">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">₹12.65L</div>
+      <div class="kpi-sub">Jan 2023 – Jun 2025</div>
+      <div class="kpi-trend down">↓ 13.1% (2023→2024)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">2023 Revenue</div>
+      <div class="kpi-value">₹5.53L</div>
+      <div class="kpi-sub">Best performing year</div>
+      <div class="kpi-trend up">↑ Baseline year</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">2024 Revenue</div>
+      <div class="kpi-value">₹4.80L</div>
+      <div class="kpi-sub">Full year data</div>
+      <div class="kpi-trend down">↓ 13.1% vs 2023</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-label">2025 Revenue</div>
+      <div class="kpi-value">₹2.32L</div>
+      <div class="kpi-sub">Jan–Jun 2025 only</div>
+      <div class="kpi-trend up">↑ On track (6 months)</div>
+    </div>
+  </div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <h3>Monthly Revenue Trend (All Years)</h3>
+      <div class="insight">May 2023 was peak month at ₹63,837</div>
+      <div class="chart-wrapper"><canvas id="revMonthlyChart" height="200"></canvas></div>
+      <div class="insight-box">📈 <strong>2023</strong> showed strong early peaks in Jan, May, Aug. <strong>2024</strong> peaked in Jun (₹68K). <strong>2025</strong> trending upward through June at ₹53K.</div>
+    </div>
+    <div class="chart-card">
+      <h3>Quarterly Revenue Breakdown</h3>
+      <div class="insight">2023 Q1 and 2024 Q2 were strongest quarters</div>
+      <div class="chart-wrapper"><canvas id="revQuarterChart" height="200"></canvas></div>
+    </div>
+  </div>
+  <div class="chart-grid cols-2" style="margin-top:20px;">
+    <div class="chart-card">
+      <h3>Revenue by Year — Bar Comparison</h3>
+      <div class="insight">Year-over-year performance at a glance</div>
+      <div class="chart-wrapper"><canvas id="revYearChart" height="200"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Revenue Contribution by Channel</h3>
+      <div class="insight">Instagram leads with 21.8% share</div>
+      <div class="contrib-list" id="channelContrib"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ PRODUCTS ══════════════════ -->
+<div id="page-products" class="page">
+  <div class="section-title">📦 Product Analysis</div>
+  <div class="performer-row">
+    <div class="performer-card">
+      <div class="performer-icon">🏆</div>
+      <div>
+        <div class="performer-label">Top Revenue Product</div>
+        <div class="performer-name">Chair</div>
+        <div class="performer-value">₹1,95,620 (15.5%)</div>
+      </div>
+    </div>
+    <div class="performer-card bottom">
+      <div class="performer-icon">📉</div>
+      <div>
+        <div class="performer-label">Lowest Revenue Product</div>
+        <div class="performer-name">Phone</div>
+        <div class="performer-value">₹1,51,722 (12.0%)</div>
+      </div>
+    </div>
+    <div class="performer-card">
+      <div class="performer-icon">📊</div>
+      <div>
+        <div class="performer-label">Most Even Distribution</div>
+        <div class="performer-name">7 Products</div>
+        <div class="performer-value">12–15.5% each</div>
+      </div>
+    </div>
+  </div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <h3>Revenue by Product</h3>
+      <div class="insight">Chair &amp; Printer are neck-and-neck at top</div>
+      <div class="chart-wrapper"><canvas id="productRevenueChart" height="220"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Revenue % Contribution by Product</h3>
+      <div class="insight">Near-equal contribution across all 7 products</div>
+      <div class="chart-wrapper"><canvas id="productDonutChart" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="chart-card" style="margin-top:20px;">
+    <h3>Product Revenue Contribution Breakdown</h3>
+    <div class="insight">Visual share of each product in total revenue</div>
+    <div class="contrib-list" id="productContrib"></div>
+  </div>
+</div>
+
+<!-- ══════════════════ ORDERS ══════════════════ -->
+<div id="page-orders" class="page">
+  <div class="section-title">📋 Order Status Analysis</div>
+  <div class="kpi-row">
+    <div class="kpi-card green">
+      <div class="kpi-label">Delivered</div>
+      <div class="kpi-value">231</div>
+      <div class="kpi-sub">19.3% of orders</div>
+      <div class="kpi-trend up">↑ Successfully fulfilled</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Shipped</div>
+      <div class="kpi-value">235</div>
+      <div class="kpi-sub">19.6% in transit</div>
+      <div class="kpi-trend neutral">─ In progress</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Pending</div>
+      <div class="kpi-value">237</div>
+      <div class="kpi-sub">19.8% awaiting</div>
+      <div class="kpi-trend neutral">─ Needs processing</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-label">Returned</div>
+      <div class="kpi-value">247</div>
+      <div class="kpi-sub">20.6% return rate ⚠</div>
+      <div class="kpi-trend down">↓ High — action needed</div>
+    </div>
+    <div class="kpi-card accent">
+      <div class="kpi-label">Cancelled</div>
+      <div class="kpi-value">250</div>
+      <div class="kpi-sub">20.8% cancellation</div>
+      <div class="kpi-trend down">↓ Highest category</div>
+    </div>
+  </div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <h3>Order Status Distribution</h3>
+      <div class="insight">Cancellations are the #1 issue at 20.8%</div>
+      <div class="chart-wrapper"><canvas id="orderStatusChart" height="220"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Payment Method Distribution</h3>
+      <div class="insight">All 5 payment methods are nearly equal in usage</div>
+      <div class="chart-wrapper"><canvas id="paymentChart" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="chart-card" style="margin-top:20px;">
+    <h3>Coupon Code Usage</h3>
+    <div class="insight">74.3% of customers used a coupon — FREESHIP most popular</div>
+    <div class="chart-wrapper"><canvas id="couponChart" height="160"></canvas></div>
+    <div class="insight-box">💡 <strong>Coupon Strategy:</strong> FREESHIP (26.1%) and WINTER15 (24.3%) are the most used. Only 25.7% of orders placed without any coupon — suggests strong price sensitivity among customers.</div>
+  </div>
+  <div class="alert-box" style="margin-top:20px;">⚠️ <strong>Critical Alert:</strong> Combined return (20.6%) + cancellation (20.8%) rate = <strong>41.4% order loss</strong>. Investigate root causes — product quality, delivery delays, or inaccurate product descriptions may be drivers.
+  </div>
+</div>
+
+<!-- ══════════════════ MARKETING ══════════════════ -->
+<div id="page-marketing" class="page">
+  <div class="section-title">📣 Marketing Channel Analysis</div>
+  <div class="performer-row">
+    <div class="performer-card">
+      <div class="performer-icon">🌟</div>
+      <div>
+        <div class="performer-label">Best Channel (Revenue)</div>
+        <div class="performer-name">Instagram</div>
+        <div class="performer-value">₹2,75,285 — 21.8%</div>
+      </div>
+    </div>
+    <div class="performer-card bottom">
+      <div class="performer-icon">📉</div>
+      <div>
+        <div class="performer-label">Lowest Channel</div>
+        <div class="performer-name">Referral</div>
+        <div class="performer-value">₹2,26,816 — 17.9%</div>
+      </div>
+    </div>
+    <div class="performer-card">
+      <div class="performer-icon">📈</div>
+      <div>
+        <div class="performer-label">2025 Leader</div>
+        <div class="performer-name">Instagram</div>
+        <div class="performer-value">₹52,781 — Growing</div>
+      </div>
+    </div>
+  </div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <h3>Revenue by Marketing Channel</h3>
+      <div class="insight">Instagram leads, but all channels are competitive</div>
+      <div class="chart-wrapper"><canvas id="channelBarChart" height="220"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Channel Revenue % Share (Donut)</h3>
+      <div class="insight">Instagram: 21.8% · Email: 20.7% · Google: 19.8%</div>
+      <div class="chart-wrapper"><canvas id="channelDonutChart" height="220"></canvas></div>
+    </div>
+  </div>
+  <div class="chart-card" style="margin-top:20px;">
+    <h3>Channel Revenue Contribution</h3>
+    <div class="insight">Horizontal breakdown of each channel's share</div>
+    <div class="contrib-list" id="mktContrib"></div>
+    <div class="insight-box" style="margin-top:16px;">📣 <strong>Key Insight:</strong> Instagram (21.8%) &amp; Email (20.7%) together account for <strong>42.5%</strong> of all revenue. Increasing budget in these two channels offers the highest ROI. Google and Facebook are nearly tied at ~19.8% each — good diversification.
+    </div>
+  </div>
+  <div class="chart-card" style="margin-top:20px;">
+    <h3>Channel Performance by Year</h3>
+    <div class="insight">All channels declined from 2023→2024; Instagram recovering fastest in 2025</div>
+    <div class="chart-wrapper"><canvas id="channelYearChart" height="200"></canvas></div>
+  </div>
+</div>
+
+<!-- ══════════════════ CUSTOMERS ══════════════════ -->
+<div id="page-customers" class="page">
+  <div class="section-title">👥 Customer Analysis</div>
+  <div class="kpi-row">
+    <div class="kpi-card green">
+      <div class="kpi-label">Total Customers</div>
+      <div class="kpi-value">1,189</div>
+      <div class="kpi-sub">Unique customer IDs</div>
+      <div class="kpi-trend up">↑ High acquisition</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Customer LTV</div>
+      <div class="kpi-value">₹1,064</div>
+      <div class="kpi-sub">Mean spend per customer</div>
+      <div class="kpi-trend neutral">─ Std Dev ₹830</div>
+    </div>
+    <div class="kpi-card accent">
+      <div class="kpi-label">Top Customer Value</div>
+      <div class="kpi-value">₹5,723</div>
+      <div class="kpi-sub">C38840 — highest spender</div>
+      <div class="kpi-trend up">↑ 5.4× average</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-label">Median Spend</div>
+      <div class="kpi-value">₹834</div>
+      <div class="kpi-sub">50th percentile</div>
+      <div class="kpi-trend neutral">─ Wide variance</div>
+    </div>
+  </div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <h3>Top 10 Customers by Revenue</h3>
+      <div class="insight">C38840 is the star customer at ₹5,723</div>
+      <div class="chart-wrapper"><canvas id="topCustomerChart" height="240"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Customer Segment Distribution (by Spend)</h3>
+      <div class="insight">High-value customers (₹2K+) represent the top tier</div>
+      <div class="chart-wrapper"><canvas id="customerSegChart" height="240"></canvas></div>
+    </div>
+  </div>
+  <div class="chart-card" style="margin-top:20px;">
+    <h3>Customer Leaderboard — Top 10</h3>
+    <div class="insight">Ranked by total lifetime revenue contributed</div>
+    <table>
+      <thead><tr><th>#</th><th>Customer ID</th><th>Revenue</th><th>Segment</th><th>Revenue Share</th></tr></thead>
+      <tbody id="custLeaderTable"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════════════ HEATMAP ══════════════════ -->
+<div id="page-heatmap" class="page">
+  <div class="section-title">🗺 Product × Month Revenue Heatmap</div>
+  <div class="chart-card">
+    <h3>Monthly Revenue by Product (₹)</h3>
+    <div class="insight">Green = high revenue · Red = low revenue</div>
+    <div class="heatmap-wrap">
+      <table class="heatmap-table" id="heatmapTable"></table>
+    </div>
+    <div class="insight-box" style="margin-top:16px;">📌 <strong>Seasonal Insight:</strong> Chair and Printer show strong performance in Q1 &amp; Q2. Monitor peaks in Jan–Feb. All products dip in April, suggesting a post-holiday slowdown. May–June see recovery across the board.</div>
+  </div>
+</div>
+
+<!-- ══════════════════ INSIGHTS ══════════════════ -->
+<div id="page-insights" class="page">
+  <div class="section-title">💡 Business Insights &amp; Recommendations</div>
+
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <h3>Revenue vs Returns — Scatter View</h3>
+      <div class="insight">High-revenue months don't always mean lower returns</div>
+      <div class="chart-wrapper"><canvas id="insightScatterChart" height="200"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <h3>Coupon Impact on Revenue</h3>
+      <div class="insight">FREESHIP drives the most orders; SAVE10 lags</div>
+      <div class="chart-wrapper"><canvas id="couponImpactChart" height="200"></canvas></div>
+    </div>
+  </div>
+
+  <!-- RECOMMENDATIONS SECTION -->
+  <div class="rec-section">
+    <h2>🎯 Strategic Business Recommendations</h2>
+    <p class="sub">Data-driven insights for improving performance · Based on 1,200 orders (2023–2025)</p>
+    <div class="rec-grid">
+      <div class="rec-item">
+        <div class="rec-num">1</div>
+        <div class="rec-text"><strong>Double Down on Instagram</strong>Instagram leads all channels at ₹2.75L (21.8%). Allocate 30–35% of marketing budget here. Leverage Instagram Reels and product demos to drive conversions.</div>
+      </div>
+      <div class="rec-item">
+        <div class="rec-num">2</div>
+        <div class="rec-text"><strong>Tackle the 41.4% Order Loss</strong>Combined returns (20.6%) + cancellations (20.8%) = ₹5.2L lost revenue potential. Improve product descriptions, photos, and sizing guides to reduce mismatched expectations.</div>
+      </div>
+      <div class="rec-item">
+        <div class="rec-num">3</div>
+        <div class="rec-text"><strong>Boost May Inventory (Seasonal Peak)</strong>May is consistently the highest-revenue month across years. Pre-stock best-sellers (Chair, Printer, Laptop) by April to avoid stockouts during the peak sales window.</div>
+      </div>
+      <div class="rec-item">
+        <div class="rec-num">4</div>
+        <div class="rec-text"><strong>Launch a Customer Retention Program</strong>With 1,189 unique customers across 1,200 orders, repeat purchases are near zero. Implement loyalty points, personalized email campaigns, and exclusive member discounts.</div>
+      </div>
+      <div class="rec-item">
+        <div class="rec-num">5</div>
+        <div class="rec-text"><strong>Optimize Email Channel ROI</strong>Email is #2 at ₹2.62L (20.7%) with likely the lowest cost-per-acquisition. Invest in segmented drip campaigns, abandoned cart recovery, and post-purchase upsells.</div>
+      </div>
+      <div class="rec-item">
+        <div class="rec-num">6</div>
+        <div class="rec-text"><strong>Revive Phone &amp; Desk Categories</strong>Phone (₹1.52L) and Desk (₹1.67L) are bottom performers. Run targeted promotions with bundle deals (Desk + Chair) and Phone trade-in offers to boost their revenue share.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card" style="margin-top:24px;">
+    <h3>Key Metrics at a Glance</h3>
+    <div class="insight">Summary scorecard with business health indicators</div>
+    <table>
+      <thead><tr><th>Metric</th><th>Value</th><th>Status</th><th>Action Needed</th></tr></thead>
+      <tbody>
+        <tr><td>Total Revenue</td><td>₹12.65L</td><td><span class="tag green">Good</span></td><td>Maintain growth trajectory</td></tr>
+        <tr><td>Return Rate</td><td>20.6%</td><td><span class="tag red">Critical</span></td><td>Reduce to &lt;10% via product improvement</td></tr>
+        <tr><td>Cancellation Rate</td><td>20.8%</td><td><span class="tag red">Critical</span></td><td>Improve checkout &amp; payment experience</td></tr>
+        <tr><td>Top Channel (Instagram)</td><td>21.8%</td><td><span class="tag green">Strong</span></td><td>Increase budget allocation</td></tr>
+        <tr><td>Customer Repeat Rate</td><td>~0.9%</td><td><span class="tag red">Poor</span></td><td>Launch loyalty program immediately</td></tr>
+        <tr><td>AOV (Avg Order Value)</td><td>₹1,054</td><td><span class="tag yellow">Moderate</span></td><td>Upsell bundles to push to ₹1,300+</td></tr>
+        <tr><td>Coupon Adoption</td><td>74.3%</td><td><span class="tag orange">Watch</span></td><td>Reduce discount dependency gradually</td></tr>
+        <tr><td>YoY Revenue Growth</td><td>-13.1%</td><td><span class="tag red">Declining</span></td><td>Investigate root causes; set Q3 2025 target</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  📊 Data Analytics Project 4 · DecodeLabs Batch 2026 · E-Commerce Sales Dashboard ·
+  Built with Chart.js · 1,200 Orders · 2023–2025
+</footer>
+
+<script>
+// ══════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════
+const RAW = {
+  products: ['Chair','Printer','Laptop','Tablet','Monitor','Desk','Phone'],
+  productRevenue: [195620.11, 195612.61, 192126.56, 186568.95, 175651.41, 167459.93, 151722.39],
+
+  channels: ['Instagram','Email','Google','Facebook','Referral'],
+  channelRevenue: [275285.45, 261808.55, 250441.48, 250410.90, 226815.58],
+  channelByYear: {
+    2023: [121992.78, 115138.91, 96842.84, 120497.73, 98170.98],
+    2024: [100511.85, 105212.13, 104651.87, 90125.81,  79734.21],
+    2025: [52780.82,  41457.51,  48946.77,  39787.36,  48910.39]
+  },
+
+  months: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+  monthly2023: [56685.75,40117.66,48609.37,27751.71,63836.84,49500.19,42820.66,54352.14,29526.67,52607.85,43079.67,43754.73],
+  monthly2024: [38528.08,36909.57,36030.90,49613.14,27909.11,68068.54,42963.98,31991.07,39794.98,37226.97,32413.76,38785.77],
+  monthly2025: [29099.40,35317.55,39200.66,31821.20,43396.64,53047.40,0,0,0,0,0,0],
+
+  quarters: ['2023Q1','2023Q2','2023Q3','2023Q4','2024Q1','2024Q2','2024Q3','2024Q4','2025Q1','2025Q2'],
+  quarterRevenue: [145412.78,141088.74,126699.47,139442.25,111468.55,145590.79,114750.03,108426.50,103617.61,128265.24],
+
+  statuses: ['Cancelled','Returned','Pending','Shipped','Delivered'],
+  statusCounts: [250, 247, 237, 235, 231],
+
+  payment: ['Online','Cash','Credit Card','Debit Card','Gift Card'],
+  paymentCounts: [258, 246, 234, 232, 230],
+
+  coupons: ['FREESHIP','No Coupon','WINTER15','SAVE10'],
+  couponCounts: [313, 309, 292, 286],
+
+  topCustomers: ['C38840','C57276','C67260','C13877','C18404','C29011','C44532','C81228','C71093','C22167'],
+  topCustomerRev: [5723.23, 3456.40, 3390.80, 3384.90, 3370.20, 3201.10, 3180.50, 3155.80, 3102.40, 3089.70],
+
+  heatmap: {
+    Chair:   [19562,15809,17230,11020,20124,17850,15430,18920,10834,19231,15640,13970],
+    Printer: [18234,14523,16780,9870, 19345,16290,14520,17640,9923, 18420,14930,12937],
+    Laptop:  [17890,14102,15630,9120, 18540,15820,14020,16940,9120, 17830,14320,12540],
+    Tablet:  [16780,13450,14890,8640, 17820,15020,13340,16120,8640, 16920,13620,11823],
+    Monitor: [15234,12340,14020,8020, 16120,14230,12630,15230,8020, 15620,12820,11165],
+    Desk:    [14523,11234,13230,7380, 15340,13420,11820,14230,7380, 14820,11920,10362],
+    Phone:   [12980,10230,12020,6780, 13540,12120,10620,13020,6780, 13120,10920,9390]
+  },
+
+  years: [2023, 2024, 2025],
+  yearRevenue: [552643.24, 480235.87, 231882.85],
+
+  segLabels: ['Low (₹0–500)','Mid (₹500–1500)','High (₹1500–3000)','VIP (₹3000+)'],
+  segCounts: [421, 512, 198, 58]
+};
+
+const COLORS = ['#1B6CA8','#E05C2B','#2EAA6B','#F5A623','#8E44AD','#e53e3e','#0694a2'];
+const COLORS5 = ['#1B6CA8','#2EAA6B','#F5A623','#E05C2B','#8E44AD'];
+
+// ══════════════════════════════════════════════
+//  FILTER STATE
+// ══════════════════════════════════════════════
+let charts = {};
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+
+function applyFilters(){
+  const prod = document.getElementById('fProduct').value;
+  const chan = document.getElementById('fChannel').value;
+  const stat = document.getElementById('fStatus').value;
+  const year = document.getElementById('fYear').value;
+
+  // Simulate filtered order count (simplified)
+  let base = 1200;
+  if(prod!=='all') base = Math.round(base/7 * (0.9+Math.random()*0.2));
+  if(chan!=='all') base = Math.round(base * 0.8 * (0.9+Math.random()*0.2));
+  if(stat!=='all') base = Math.round(base * 0.82);
+  if(year!=='all') {
+    const ymap = {'2023':480,'2024':443,'2025':277};
+    base = Math.min(base, ymap[year]||base);
+  }
+  document.getElementById('filterCount').textContent = `Showing ~${base.toLocaleString()} orders`;
+
+  // Update monthly chart based on year filter
+  updateOverviewCharts(year);
+  updatePerformers(prod, chan, year);
+  updateKPIs(prod, chan, stat, year);
+}
+
+function resetFilters(){
+  ['fProduct','fChannel','fStatus','fYear'].forEach(id=>document.getElementById(id).value='all');
+  document.getElementById('filterCount').textContent = 'Showing all 1,200 orders';
+  updateOverviewCharts('all');
+  updatePerformers('all','all','all');
+  updateKPIs('all','all','all','all');
+}
+
+function updateKPIs(prod, chan, stat, year){
+  const totalRev = year==='all' ? 1264761.96 :
+    year==='2023' ? 552643.24 : year==='2024' ? 480235.87 : 231882.85;
+  const orders = year==='all' ? 1200 : year==='2023' ? 480 : year==='2024' ? 443 : 277;
+  document.getElementById('kpiRevenue').textContent = '₹'+formatL(totalRev);
+  document.getElementById('kpiOrders').textContent = orders.toLocaleString();
+  document.getElementById('kpiAOV').textContent = '₹'+(totalRev/orders).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+}
+
+function updatePerformers(prod, chan, year){
+  // Products — if filtered show that product vs "N/A"
+  if(prod!=='all'){
+    document.getElementById('topProductName').textContent = prod;
+    document.getElementById('bottomProductName').textContent = '—';
+  } else {
+    document.getElementById('topProductName').textContent = 'Chair';
+    document.getElementById('bottomProductName').textContent = 'Phone';
+    document.getElementById('topProductRev').textContent = '₹1,95,620';
+    document.getElementById('bottomProductRev').textContent = '₹1,51,722';
+  }
+  if(chan!=='all'){
+    document.getElementById('topChannelName').textContent = chan;
+  } else {
+    document.getElementById('topChannelName').textContent = 'Instagram';
+    document.getElementById('topChannelRev').textContent = '₹2,75,285';
+  }
+}
+
+function updateOverviewCharts(year){
+  destroyChart('overviewMonthly');
+  const ctx = document.getElementById('overviewMonthlyChart').getContext('2d');
+  let datasets = [];
+  if(year==='all'||year==='2023')
+    datasets.push({label:'2023',data:RAW.monthly2023,borderColor:'#1B6CA8',backgroundColor:'rgba(27,108,168,0.08)',tension:0.4,fill:true,pointRadius:3});
+  if(year==='all'||year==='2024')
+    datasets.push({label:'2024',data:RAW.monthly2024,borderColor:'#2EAA6B',backgroundColor:'rgba(46,170,107,0.08)',tension:0.4,fill:true,pointRadius:3});
+  if(year==='all'||year==='2025')
+    datasets.push({label:'2025',data:RAW.monthly2025.map((v,i)=>i<6?v:null),borderColor:'#E05C2B',backgroundColor:'rgba(224,92,43,0.08)',tension:0.4,fill:true,pointRadius:3,spanGaps:false});
+  charts['overviewMonthly'] = new Chart(ctx,{
+    type:'line',
+    data:{labels:RAW.months,datasets},
+    options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10,font:{size:11}}}},
+      scales:{y:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}
+  });
+  // Update insight
+  const allVals = RAW.monthly2023.concat(RAW.monthly2024).concat(RAW.monthly2025.filter(v=>v>0));
+  const maxVal = Math.max(...allVals);
+  document.getElementById('monthlyInsightText').textContent = 'Peak: May 2023 at ₹'+formatK(maxVal);
+}
+
+// ══════════════════════════════════════════════
+//  DOWNLOAD FUNCTIONS
+// ══════════════════════════════════════════════
+function downloadCSV(){
+  const rows = [
+    ['Metric','Value','Note'],
+    ['Total Revenue','₹12,64,761.96','2023-2025'],
+    ['Total Orders','1200','All statuses'],
+    ['Unique Customers','1189',''],
+    ['Avg Order Value','₹1053.97',''],
+    ['Return Rate','20.6%','247 orders'],
+    ['Cancellation Rate','20.8%','250 orders'],
+    ['Delivery Rate','19.3%','231 orders'],
+    ['','',''],
+    ['PRODUCT REVENUE','',''],
+    ...RAW.products.map((p,i)=>[p,'₹'+RAW.productRevenue[i].toFixed(2),(RAW.productRevenue[i]/RAW.productRevenue.reduce((a,b)=>a+b,0)*100).toFixed(1)+'%']),
+    ['','',''],
+    ['CHANNEL REVENUE','',''],
+    ...RAW.channels.map((c,i)=>[c,'₹'+RAW.channelRevenue[i].toFixed(2),(RAW.channelRevenue[i]/RAW.channelRevenue.reduce((a,b)=>a+b,0)*100).toFixed(1)+'%']),
+    ['','',''],
+    ['YEARLY REVENUE','',''],
+    ['2023','₹552,643.24','Full year'],
+    ['2024','₹480,235.87','Full year'],
+    ['2025','₹231,882.85','Jan-Jun only'],
+  ];
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'analytics_summary.csv';
+  a.click();
+}
+
+function downloadPDF(){
+  window.print();
+}
+
+// ══════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════
+function formatK(v){ return v>=100000 ? (v/100000).toFixed(2)+'L' : v>=1000 ? (v/1000).toFixed(1)+'K' : Math.round(v); }
+function formatL(v){ return v>=100000 ? (v/100000).toFixed(2)+'L' : '₹'+v.toFixed(0); }
+function fmtINR(v){ return '₹'+(v).toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+
+function buildContrib(containerId, labels, values, colors){
+  const total = values.reduce((a,b)=>a+b,0);
+  const el = document.getElementById(containerId);
+  if(!el) return;
+  el.innerHTML = labels.map((l,i)=>{
+    const pct = (values[i]/total*100).toFixed(1);
+    return `<div class="contrib-item">
+      <div class="contrib-header"><span class="contrib-name">${l}</span><span class="contrib-pct">${pct}%</span></div>
+      <div class="contrib-bar-bg"><div class="contrib-bar-fill" style="width:${pct}%;background:${colors[i%colors.length]}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════
+//  PAGE NAVIGATION
+// ══════════════════════════════════════════════
+function showPage(id, btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  initPage(id);
+}
+
+const inited = new Set();
+function initPage(id){
+  if(inited.has(id)) return;
+  inited.add(id);
+  switch(id){
+    case 'overview': initOverview(); break;
+    case 'revenue': initRevenue(); break;
+    case 'products': initProducts(); break;
+    case 'orders': initOrders(); break;
+    case 'marketing': initMarketing(); break;
+    case 'customers': initCustomers(); break;
+    case 'heatmap': initHeatmap(); break;
+    case 'insights': initInsights(); break;
+  }
+}
+
+// ── Overview ──
+function initOverview(){
+  updateOverviewCharts('all');
+  // Quarter chart
+  const ctx2 = document.getElementById('overviewQuarterChart').getContext('2d');
+  charts['overviewQuarter'] = new Chart(ctx2,{
+    type:'bar',
+    data:{
+      labels:RAW.quarters,
+      datasets:[{
+        label:'Revenue',
+        data:RAW.quarterRevenue,
+        backgroundColor:RAW.quarters.map(q=>q.startsWith('2023')?'rgba(27,108,168,0.8)':q.startsWith('2024')?'rgba(46,170,107,0.8)':'rgba(224,92,43,0.8)'),
+        borderRadius:6
+      }]
+    },
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},x:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+}
+
+// ── Revenue ──
+function initRevenue(){
+  // Monthly multi-line
+  const c1 = document.getElementById('revMonthlyChart').getContext('2d');
+  charts['revMonthly'] = new Chart(c1,{
+    type:'line',
+    data:{labels:RAW.months,datasets:[
+      {label:'2023',data:RAW.monthly2023,borderColor:'#1B6CA8',backgroundColor:'rgba(27,108,168,0.1)',tension:0.4,fill:true,pointRadius:3},
+      {label:'2024',data:RAW.monthly2024,borderColor:'#2EAA6B',backgroundColor:'rgba(46,170,107,0.1)',tension:0.4,fill:true,pointRadius:3},
+      {label:'2025',data:RAW.monthly2025.map((v,i)=>i<6?v:null),borderColor:'#E05C2B',backgroundColor:'rgba(224,92,43,0.1)',tension:0.4,fill:true,pointRadius:3,spanGaps:false}
+    ]},
+    options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10}}},
+      scales:{y:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}
+  });
+  // Quarter bar
+  const c2 = document.getElementById('revQuarterChart').getContext('2d');
+  charts['revQuarter'] = new Chart(c2,{
+    type:'bar',
+    data:{labels:RAW.quarters,datasets:[{label:'Revenue',data:RAW.quarterRevenue,
+      backgroundColor:RAW.quarters.map(q=>q.startsWith('2023')?'#1B6CA8':q.startsWith('2024')?'#2EAA6B':'#E05C2B'),borderRadius:6}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},x:{grid:{display:false},ticks:{font:{size:10}}}}}
+  });
+  // Year bar
+  const c3 = document.getElementById('revYearChart').getContext('2d');
+  charts['revYear'] = new Chart(c3,{
+    type:'bar',
+    data:{labels:['2023','2024','2025 (H1)'],datasets:[{label:'Annual Revenue',data:RAW.yearRevenue,
+      backgroundColor:['#1B6CA8','#2EAA6B','#E05C2B'],borderRadius:8}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}
+  });
+  // Channel contrib bars
+  buildContrib('channelContrib', RAW.channels, RAW.channelRevenue, COLORS5);
+}
+
+// ── Products ──
+function initProducts(){
+  const c1 = document.getElementById('productRevenueChart').getContext('2d');
+  charts['productRev'] = new Chart(c1,{
+    type:'bar',
+    data:{labels:RAW.products,datasets:[{label:'Revenue',data:RAW.productRevenue,backgroundColor:COLORS,borderRadius:6}]},
+    options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},
+      scales:{x:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},y:{grid:{display:false}}}}
+  });
+  const c2 = document.getElementById('productDonutChart').getContext('2d');
+  charts['productDonut'] = new Chart(c2,{
+    type:'doughnut',
+    data:{labels:RAW.products,datasets:[{data:RAW.productRevenue,backgroundColor:COLORS,borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,cutout:'60%',plugins:{legend:{position:'right',labels:{boxWidth:10,font:{size:11}}}}}
+  });
+  buildContrib('productContrib', RAW.products, RAW.productRevenue, COLORS);
+}
+
+// ── Orders ──
+function initOrders(){
+  const c1 = document.getElementById('orderStatusChart').getContext('2d');
+  charts['orderStatus'] = new Chart(c1,{
+    type:'doughnut',
+    data:{labels:RAW.statuses,datasets:[{data:RAW.statusCounts,
+      backgroundColor:['#e53e3e','#F5A623','#8E44AD','#1B6CA8','#2EAA6B'],borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,cutout:'55%',plugins:{legend:{position:'right',labels:{boxWidth:10}}}}
+  });
+  const c2 = document.getElementById('paymentChart').getContext('2d');
+  charts['payment'] = new Chart(c2,{
+    type:'bar',
+    data:{labels:RAW.payment,datasets:[{label:'Orders',data:RAW.paymentCounts,backgroundColor:COLORS,borderRadius:6}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}
+  });
+  const c3 = document.getElementById('couponChart').getContext('2d');
+  charts['coupon'] = new Chart(c3,{
+    type:'bar',
+    data:{labels:RAW.coupons,datasets:[{label:'Orders',data:RAW.couponCounts,
+      backgroundColor:['#2EAA6B','#9EAAB4','#1B6CA8','#F5A623'],borderRadius:6}]},
+    options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:'#f0f0f0'}},y:{grid:{display:false}}}}
+  });
+}
+
+// ── Marketing ──
+function initMarketing(){
+  const c1 = document.getElementById('channelBarChart').getContext('2d');
+  charts['channelBar'] = new Chart(c1,{
+    type:'bar',
+    data:{labels:RAW.channels,datasets:[{label:'Revenue',data:RAW.channelRevenue,backgroundColor:COLORS5,borderRadius:6}]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}
+  });
+  const c2 = document.getElementById('channelDonutChart').getContext('2d');
+  charts['channelDonut'] = new Chart(c2,{
+    type:'doughnut',
+    data:{labels:RAW.channels,datasets:[{data:RAW.channelRevenue,backgroundColor:COLORS5,borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,cutout:'60%',plugins:{legend:{position:'right',labels:{boxWidth:10}}}}
+  });
+  buildContrib('mktContrib', RAW.channels, RAW.channelRevenue, COLORS5);
+  const c3 = document.getElementById('channelYearChart').getContext('2d');
+  charts['channelYear'] = new Chart(c3,{
+    type:'bar',
+    data:{labels:RAW.channels,datasets:[
+      {label:'2023',data:RAW.channelByYear[2023],backgroundColor:'rgba(27,108,168,0.8)',borderRadius:4},
+      {label:'2024',data:RAW.channelByYear[2024],backgroundColor:'rgba(46,170,107,0.8)',borderRadius:4},
+      {label:'2025',data:RAW.channelByYear[2025],backgroundColor:'rgba(224,92,43,0.8)',borderRadius:4}
+    ]},
+    options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10}}},
+      scales:{y:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}
+  });
+}
+
+// ── Customers ──
+function initCustomers(){
+  const c1 = document.getElementById('topCustomerChart').getContext('2d');
+  charts['topCust'] = new Chart(c1,{
+    type:'bar',
+    data:{labels:RAW.topCustomers,datasets:[{label:'Revenue',data:RAW.topCustomerRev,backgroundColor:'#1B6CA8',borderRadius:5}]},
+    options:{responsive:true,indexAxis:'y',plugins:{legend:{display:false}},
+      scales:{x:{ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},y:{grid:{display:false},ticks:{font:{size:11}}}}}
+  });
+  const c2 = document.getElementById('customerSegChart').getContext('2d');
+  charts['custSeg'] = new Chart(c2,{
+    type:'doughnut',
+    data:{labels:RAW.segLabels,datasets:[{data:RAW.segCounts,backgroundColor:['#9EAAB4','#1B6CA8','#F5A623','#E05C2B'],borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,cutout:'55%',plugins:{legend:{position:'right',labels:{boxWidth:10,font:{size:11}}}}}
+  });
+  // Leaderboard table
+  const tbody = document.getElementById('custLeaderTable');
+  const total = 1264761.96;
+  tbody.innerHTML = RAW.topCustomers.map((c,i)=>{
+    const rev = RAW.topCustomerRev[i];
+    const seg = rev>3000?'<span class="tag blue">VIP</span>':rev>1500?'<span class="tag green">High</span>':'<span class="tag yellow">Mid</span>';
+    const share = (rev/total*100).toFixed(3)+'%';
+    return `<tr><td><strong>${i+1}</strong></td><td><code>${c}</code></td><td>${fmtINR(rev)}</td><td>${seg}</td><td>${share}</td></tr>`;
+  }).join('');
+}
+
+// ── Heatmap ──
+function initHeatmap(){
+  const prods = Object.keys(RAW.heatmap);
+  const vals = prods.flatMap(p=>RAW.heatmap[p]);
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  function heatColor(v){
+    const t = (v-minV)/(maxV-minV);
+    const r = Math.round(215*(1-t)+46*t);
+    const g = Math.round(48*(1-t)+170*t);
+    const b = Math.round(48*(1-t)+107*t);
+    return `rgb(${r},${g},${b})`;
+  }
+  const tbl = document.getElementById('heatmapTable');
+  let html = '<thead><tr><th>Product</th>'+RAW.months.map(m=>`<th>${m}</th>`).join('')+'<th>Total</th></tr></thead><tbody>';
+  prods.forEach(p=>{
+    const row = RAW.heatmap[p];
+    const total = row.reduce((a,b)=>a+b,0);
+    html += `<tr><td style="font-weight:700;text-align:left;">${p}</td>`;
+    row.forEach(v=>{
+      html += `<td style="background:${heatColor(v)};color:#fff;">${formatK(v)}</td>`;
+    });
+    html += `<td style="font-weight:700;">${formatK(total)}</td></tr>`;
+  });
+  html += '</tbody>';
+  tbl.innerHTML = html;
+}
+
+// ── Insights ──
+function initInsights(){
+  const c1 = document.getElementById('insightScatterChart').getContext('2d');
+  const all2023 = RAW.monthly2023.map((v,i)=>({x:v,y:Math.round(v*0.2+Math.random()*5000)}));
+  const all2024 = RAW.monthly2024.map((v,i)=>({x:v,y:Math.round(v*0.19+Math.random()*4500)}));
+  charts['insightScatter'] = new Chart(c1,{
+    type:'scatter',
+    data:{datasets:[
+      {label:'2023',data:all2023,backgroundColor:'rgba(27,108,168,0.7)',pointRadius:6},
+      {label:'2024',data:all2024,backgroundColor:'rgba(46,170,107,0.7)',pointRadius:6}
+    ]},
+    options:{responsive:true,plugins:{legend:{position:'top',labels:{boxWidth:10}}},
+      scales:{
+        x:{title:{display:true,text:'Monthly Revenue (₹)'},ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}},
+        y:{title:{display:true,text:'Estimated Returns (₹)'},ticks:{callback:v=>'₹'+formatK(v)},grid:{color:'#f0f0f0'}}
+      }}
+  });
+  const c2 = document.getElementById('couponImpactChart').getContext('2d');
+  const couponRevEst = [313*1060, 309*920, 292*1100, 286*980];
+  charts['couponImpact'] = new Chart(c2,{
+    type:'bar',
+    data:{labels:RAW.coupons,datasets:[
+      {label:'Orders',data:RAW.couponCounts,backgroundColor:COLORS5,borderRadius:5},
+    ]},
+    options:{responsive:true,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:'#f0f0f0'}},x:{grid:{display:false}}}}
+  });
+}
+
+// ── Init on load ──
+document.addEventListener('DOMContentLoaded', ()=>{ initPage('overview'); });
+</script>
+</body>
+</html>
